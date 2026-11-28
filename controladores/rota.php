@@ -18,9 +18,24 @@ function exigirFuncionario(): void {
     }
 }
 
+function exigirFuncionarioJson(): void {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    if (!isset($_SESSION['funcionario'])) {
+        http_response_code(401);
+        echo json_encode([
+            'sucesso' => false,
+            'mensagem' => 'Acesso restrito a funcionários.'
+        ]);
+        exit;
+    }
+}
+
 switch ($acao) {
     case 'salvarProduto':
-        exigirFuncionario();
+        header('Content-Type: application/json; charset=utf-8');
+        exigirFuncionarioJson();
 
         $produtoDTO = new ProdutoDTO();
         $produtoDTO->nome = $_POST['nome'] ?? '';
@@ -28,18 +43,22 @@ switch ($acao) {
         $produtoDTO->preco = $_POST['preco'] ?? 0.0;
         $produtoDTO->foto = $_FILES['foto'] ?? null;
 
-        $produtoControlador = new produtoControlador();
+        $produtoControlador = new ProdutoControlador();
         try {
             $produtoControlador->salvar($produtoDTO);
-        } catch (PDOException $erro) {
-            echo "Erro na base de dados " . $erro->getMessage();
-            exit;
-        } catch (Exception $erro) {
-            echo "Erro inesperado: " . $erro->getMessage();
-            exit;
+            http_response_code(201);
+            echo json_encode([
+                'sucesso' => true,
+                'mensagem' => 'Produto cadastrado com sucesso!',
+                'redirecionar' => '/Underground-Ring/controladores/rota.php?acao=buscarProduto'
+            ]);
+        } catch (PDOException | Exception $erro) {
+            http_response_code(400);
+            echo json_encode([
+                'sucesso' => false,
+                'mensagem' => $erro->getMessage()
+            ]);
         }
-
-        header("Location: ../telas/cadastrarProduto.html");
         break;
 
     case 'buscarProduto':
@@ -51,62 +70,82 @@ switch ($acao) {
             exit;
         }
 
-        $produtoControlador = new produtoControlador();
+        $produtoControlador = new ProdutoControlador();
         try {
             $produtoControlador->buscar();
-        } catch (PDOException $erro) {
-            echo "Erro na base de dados " . $erro->getMessage();
-            exit;
-        } catch (Exception $erro) {
-            echo "Erro inesperado";
+            header('Location: ../telas/mostrarProdutos.php');
+        } catch (PDOException | Exception $erro) {
+            echo "Erro ao buscar produtos: " . $erro->getMessage();
             exit;
         }
-        header('Location: ../telas/mostrarProdutos.php');
         break;
 
     case 'excluirProduto':
-        exigirFuncionario();
+        header('Content-Type: application/json; charset=utf-8');
+        exigirFuncionarioJson();
 
-        $id = $_GET['id'] ?? 0;
+        $dados = json_decode(file_get_contents("php://input"));
+        $id = $dados->id ?? ($_GET['id'] ?? 0);
+
         $produtoControlador = new ProdutoControlador();
         try {
             $produtoControlador->excluir($id);
-        } catch (Exception $erro) {
-            echo "Erro: " . $erro->getMessage();
-            exit;
+            http_response_code(200);
+            echo json_encode([
+                'sucesso' => true,
+                'mensagem' => 'Produto excluído com sucesso!',
+                'redirecionar' => '/Underground-Ring/controladores/rota.php?acao=buscarProduto'
+            ]);
+        } catch (PDOException | Exception $erro) {
+            http_response_code(400);
+            echo json_encode([
+                'sucesso' => false,
+                'mensagem' => $erro->getMessage()
+            ]);
         }
-        header('Location: rota.php?acao=buscarProduto');
         break;
 
     case 'buscarProdutoPorId':
         exigirFuncionario();
 
         $id = $_GET['id'] ?? 0;
+        $produtoControlador = new ProdutoControlador();
         try {
-            $produtoControlador = new produtoControlador();
             $produtoControlador->buscarPeloId($id);
             header('Location: ../telas/formAlterarProduto.php');
-        } catch (PDOException $erro) {
-            echo $erro->getMessage();
+        } catch (PDOException | Exception $erro) {
+            echo "Erro ao buscar produto: " . $erro->getMessage();
+            exit;
         }
         break;
 
     case 'alterarProduto':
-        exigirFuncionario();
+        header('Content-Type: application/json; charset=utf-8');
+        exigirFuncionarioJson();
+
+        $dados = json_decode(file_get_contents("php://input"));
 
         $produtoDTO = new ProdutoDTO();
-        $produtoDTO->id = $_POST['id'] ?? 0;
-        $produtoDTO->nome = $_POST['nome'] ?? '';
-        $produtoDTO->quantidade = $_POST['quantidade'] ?? 0;
-        $produtoDTO->preco = $_POST['preco'] ?? 0.0;
-        $produtoControlador = new produtoControlador();
+        $produtoDTO->id = $dados->id ?? null;
+        $produtoDTO->nome = $dados->nome ?? '';
+        $produtoDTO->quantidade = $dados->quantidade ?? 0;
+        $produtoDTO->preco = $dados->preco ?? 0.0;
+
+        $produtoControlador = new ProdutoControlador();
         try {
             $produtoControlador->alterar($produtoDTO);
-            header('Location: rota.php?acao=buscarProduto');
-        } catch (PDOException $erro) {
-            echo "Erro na base de dados " . $erro->getMessage();
-        } catch (Exception $erro) {
-            echo "Erro inesperado";
+            http_response_code(200);
+            echo json_encode([
+                'sucesso' => true,
+                'mensagem' => 'Produto alterado com sucesso!',
+                'redirecionar' => '/Underground-Ring/controladores/rota.php?acao=buscarProduto'
+            ]);
+        } catch (PDOException | Exception $erro) {
+            http_response_code(400);
+            echo json_encode([
+                'sucesso' => false,
+                'mensagem' => $erro->getMessage()
+            ]);
         }
         break;
 

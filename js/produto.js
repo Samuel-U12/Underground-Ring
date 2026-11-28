@@ -1,22 +1,35 @@
 async function SalvarProduto() {
+    const inputFile = document.getElementById("foto");
+    const formData = new FormData();
 
-    const Foto = document.getElementById("foto").value;
-    const formData = new formData();
-    formData.append('nome', document.getElementById('nome').value);
-    formData.append('preco', document.getElementById('preco').value);
-    if (inputFile.files.length > 0){
-        formData.append('foto', inputFile.files[0]);
-    }try{
-        const resposta = await fetch('rota.php', {
-            method: 'POST',
-            body: formData 
-        });
+    formData.append("nome", document.getElementById("nome").value);
+    formData.append("quantidade", document.getElementById("quantidade").value);
+    formData.append("preco", document.getElementById("preco").value);
+
+    if (inputFile && inputFile.files.length > 0) {
+        formData.append("foto", inputFile.files[0]);
+    }
+
+    try {
+        const resposta = await fetch(
+            "http://localhost/Underground-Ring/controladores/rota.php?acao=salvarProduto",
+            {
+                method: "POST",
+                body: formData
+            }
+        );
 
         const resultado = await resposta.json();
-        console.log('Sucesso:', resultado);
-        alert('Produto cadastrado com sucesso!');
+
+        if (!resposta.ok || resultado.sucesso === false) {
+            throw new Error(resultado.mensagem || "Erro ao salvar produto");
+        }
+
+        console.log("Sucesso:", resultado);
+        alert("Produto cadastrado com sucesso!");
     } catch (erro) {
-        console.error('Erro ao enviar:', erro);
+        console.error("Erro ao enviar:", erro);
+        alert("Erro ao cadastrar produto: " + erro.message);
     }
 };
 
